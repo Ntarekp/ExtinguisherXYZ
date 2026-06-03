@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(timeout 25 node -e \"const app=require\\('./app'\\); console.log\\('APP LOADED OK — all requires resolved'\\); const r=app._router||app.router; setTimeout\\(\\(\\)=>process.exit\\(0\\), 1500\\);\")",
+      "Bash(timeout 25 node -e \"const app=require\\('./app'\\); console.log\\('=== APP LOADED OK — all requires resolved ==='\\); setTimeout\\(\\(\\)=>process.exit\\(0\\), 2000\\);\")",
+      "Bash(npx sequelize-cli *)"
+    ]
+  }
+}

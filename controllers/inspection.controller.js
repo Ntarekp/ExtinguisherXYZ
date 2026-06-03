@@ -2,12 +2,25 @@ const inspectionService = require('../services/inspection.service');
 const asyncHandler      = require('../utils/asyncHandler');
 
 const schedule = asyncHandler(async (req, res) => {
-  const ins = await inspectionService.scheduleInspection(req.body);
-  res.status(201).json({ success: true, message: 'Inspection scheduled', data: ins });
+  const { inspection, notifications } = await inspectionService.scheduleInspection({
+    ...req.body,
+    requestingRole: req.user.role,
+    requestingUserId: req.user.userId,
+  });
+  res.status(201).json({
+    success: true,
+    message: 'Inspection scheduled',
+    data: inspection,
+    meta: { notifications },
+  });
 });
 
 const complete = asyncHandler(async (req, res) => {
-  const ins = await inspectionService.completeInspection(req.params.id, req.body);
+  const ins = await inspectionService.completeInspection(
+    req.params.id,
+    req.body,
+    { requestingRole: req.user.role },
+  );
   res.status(200).json({ success: true, message: 'Inspection completed', data: ins });
 });
 

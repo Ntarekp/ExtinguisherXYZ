@@ -2,5 +2,6 @@
 .env
 *.log
 coverage/
+exports/
 dist/
 .DS_Store

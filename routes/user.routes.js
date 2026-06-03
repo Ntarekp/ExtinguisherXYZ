@@ -53,4 +53,20 @@ router.put('/:id/role',   verifyToken, authorise(['admin']), controller.updateRo
  */
 router.delete('/:id',     verifyToken, authorise(['admin']), controller.deactivateUser);
 
+/**
+ * @swagger
+ * /api/v1/users/{id}/activate:
+ *   patch:
+ *     summary: Reactivate a suspended user
+ *     tags: [Users]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200: { description: User reactivated }
+ */
+router.patch('/:id/activate', verifyToken, authorise(['admin']), controller.activateUser);
+
 module.exports = router;

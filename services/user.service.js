@@ -28,4 +28,13 @@ const deactivateUser = async (id) => {
   return user;
 };
 
-module.exports = { getAllUsers, updateRole, deactivateUser };
+const activateUser = async (id) => {
+  const user = await User.findByPk(id);
+  if (!user) { const e = new Error('User not found'); e.status = 404; throw e; }
+  if (user.status === 'ACTIVE') { const e = new Error('Account is already active'); e.status = 400; throw e; }
+  user.status = 'ACTIVE';
+  await user.save();
+  return user;
+};
+
+module.exports = { getAllUsers, updateRole, deactivateUser, activateUser };

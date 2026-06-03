@@ -40,11 +40,20 @@ const updateExtinguisherRules = [
   body('serialNumber').not().exists()
     .withMessage('Serial number cannot be changed after registration'),
 
+  body('building').optional().trim().notEmpty(),
+  body('floor').optional().trim().notEmpty(),
+  body('room').optional().trim().notEmpty(),
+  body('locationDescription').optional().trim(),
+
   body('type').optional().isIn(VALID_TYPES)
     .withMessage(`Type must be one of: ${VALID_TYPES.join(', ')}`),
 
   body('size').optional().isIn(VALID_SIZES)
     .withMessage(`Size must be one of: ${VALID_SIZES.join(', ')}`),
+
+  body('installationDate').optional().isDate().withMessage('Must be valid date YYYY-MM-DD'),
+  body('expiryDate').optional().isDate().withMessage('Must be valid date YYYY-MM-DD'),
+  body('lastInspectionDate').optional().isDate(),
 
   body('status').optional().isIn(VALID_STATUSES)
     .withMessage(`Status must be one of: ${VALID_STATUSES.join(', ')}`),

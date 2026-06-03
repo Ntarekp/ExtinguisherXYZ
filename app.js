@@ -92,6 +92,11 @@ if (enabled("report")) {
   app.use("/api/v1/reports", require("./routes/report.routes"));
 }
 
+// ── SERVICE 6: Notification Service (port 5006) — email + cron ─
+if (enabled("notification")) {
+  app.use("/api/v1/notifications", require("./routes/notification.routes"));
+}
+
 logger.info(`Service boundary active: SERVICE=${SERVICE}`);
 
 // 404

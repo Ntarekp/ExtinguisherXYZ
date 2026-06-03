@@ -1,0 +1,162 @@
+// TZW Fire Extinguisher Management System — PostgreSQL schema
+// Paste into https://dbdiagram.io (or VS Code DBML extension)
+// Matches Sequelize models + migrations in this repo
+
+Project twz_extinguisher_db {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Shared database used by all five microservices (auth, user, extinguisher, inspection, report).
+    JWT auth is stateless — no sessions table.
+  '''
+}
+
+// ── Enums (PostgreSQL ENUM types created by Sequelize migrations) ──────────
+
+Enum user_role {
+  admin
+  inspector
+  user
+}
+
+Enum user_status {
+  ACTIVE
+  SUSPENDED
+}
+
+Enum extinguisher_type {
+  WATER
+  CO2
+  FOAM
+  DRY_CHEMICAL
+}
+
+Enum extinguisher_size {
+  "1.5lb"
+  "5lb"
+  "9lb"
+  "12lb"
+}
+
+Enum extinguisher_status {
+  ACTIVE
+  DUE_FOR_INSPECTION
+  UNDER_MAINTENANCE
+  EXPIRED
+  DECOMMISSIONED
+}
+
+Enum inspection_status {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  OVERDUE
+  CANCELLED
+}
+
+Enum inspection_outcome {
+  PASS
+  FAIL
+  NEEDS_MAINTENANCE
+}
+
+// ── Tables ─────────────────────────────────────────────────────────────────
+
+Table users {
+  id integer [primary key, increment, note: 'Surrogate PK']
+  firstName varchar(100) [not null]
+  lastName varchar(100) [not null]
+  email varchar(255) [not null, unique, note: 'Login identifier; validated as email in app']
+  password varchar(255) [not null, note: 'bcrypt hash — never returned in API JSON']
+  role user_role [not null, default: 'user', note: 'RBAC: admin | inspector | user']
+  phone varchar(20) [note: 'Optional contact']
+  status user_status [not null, default: 'ACTIVE', note: 'SUSPENDED = soft deactivation via user-service']
+  mustChangePassword boolean [not null, default: true]
+  createdAt timestamp [not null, default: `now()`]
+  updatedAt timestamp [note: 'Present in migration; model disables Sequelize updatedAt']
+
+  Note: 'Auth + user-management service. Default admin seeded on first migrate.'
+}
+
+Table extinguishers {
+  id integer [primary key, increment]
+  serialNumber varchar(100) [not null, unique, note: 'Business key for each physical unit']
+  building varchar(200) [not null]
+  floor varchar(50) [not null]
+  room varchar(100) [not null]
+  locationDescription text [note: 'Free-text placement detail']
+  type extinguisher_type [not null]
+  size extinguisher_size [not null]
+  installationDate date [not null]
+  lastInspectionDate date [note: 'Updated when an inspection completes']
+  expiryDate date [not null, note: 'Drives EXPIRED status and compliance reports']
+  status extinguisher_status [not null, default: 'ACTIVE']
+  registeredById integer [note: 'FK → users.id; who registered the asset']
+  createdAt timestamp [not null, default: `now()`]
+
+  Note: 'Core inventory entity — extinguisher-service CRUD + export.'
+}
+
+Table inspections {
+  id integer [primary key, increment]
+  extinguisherId integer [not null, note: 'FK → extinguishers.id']
+  inspectorId integer [note: 'FK → users.id (inspector/admin); nullable if unassigned']
+  scheduledDate date [not null]
+  scheduledTime time [note: 'Optional time slot']
+  completedAt timestamp [note: 'Set when inspection is marked complete']
+  status inspection_status [not null, default: 'SCHEDULED']
+  outcome inspection_outcome [note: 'Set on completion: PASS | FAIL | NEEDS_MAINTENANCE']
+  notes text
+  createdAt timestamp [not null, default: `now()`]
+
+  Note: 'Inspection scheduling & completion — inspection-service.'
+}
+
+Table maintenances {
+  id integer [primary key, increment]
+  extinguisherId integer [not null, note: 'FK → extinguishers.id']
+  inspectorId integer [note: 'FK → users.id who performed/logged maintenance']
+  actionPerformed text [not null, note: 'Work done on the unit']
+  maintenanceDate date [not null]
+  issuesIdentified text
+  correctiveMeasures text
+  notes text
+  createdAt timestamp [not null, default: `now()`]
+
+  Note: 'Maintenance log — often follows inspection with outcome NEEDS_MAINTENANCE.'
+}
+
+// ── Relationships ──────────────────────────────────────────────────────────
+
+Ref extinguisher_registered_by: extinguishers.registeredById > users.id [delete: set null]
+
+Ref inspection_extinguisher: inspections.extinguisherId > extinguishers.id [delete: restrict]
+Ref inspection_inspector: inspections.inspectorId > users.id [delete: set null]
+
+Ref maintenance_extinguisher: maintenances.extinguisherId > extinguishers.id [delete: restrict]
+Ref maintenance_inspector: maintenances.inspectorId > users.id [delete: set null]
+
+// ── Sample data (for diagrams / viva explanation) ───────────────────────────
+// Passwords shown as literals here for clarity only — DB stores bcrypt hashes.
+
+Records users(id, firstName, lastName, email, role, status, mustChangePassword, createdAt) {
+  1, 'Super', 'Admin', 'kpntare@gmail.com', 'admin', 'ACTIVE', true, '2026-06-03'
+  2, 'Jane', 'Inspector', 'jane.inspector@twz.ltd', 'inspector', 'ACTIVE', false, '2026-06-05'
+  3, 'John', 'Staff', 'john.staff@twz.ltd', 'user', 'ACTIVE', false, '2026-06-05'
+  4, 'Mike', 'Suspended', 'mike.old@twz.ltd', 'user', 'SUSPENDED', false, '2026-06-01'
+}
+
+Records extinguishers(id, serialNumber, building, floor, room, type, size, installationDate, lastInspectionDate, expiryDate, status, registeredById, createdAt) {
+  1, 'TZW-FE-2024-001', 'Head Office', 'Ground', 'Reception', 'CO2', '5lb', '2024-01-15', '2026-05-10', '2027-01-15', 'ACTIVE', 2, '2026-06-05'
+  2, 'TZW-FE-2024-002', 'Head Office', '1st', 'Server Room', 'DRY_CHEMICAL', '9lb', '2024-02-01', null, '2026-08-01', 'DUE_FOR_INSPECTION', 2, '2026-06-05'
+  3, 'TZW-FE-2023-010', 'Warehouse A', 'Ground', 'Loading Bay', 'FOAM', '12lb', '2023-06-01', '2026-04-01', '2025-06-01', 'EXPIRED', 1, '2026-06-06'
+}
+
+Records inspections(id, extinguisherId, inspectorId, scheduledDate, scheduledTime, completedAt, status, outcome, notes, createdAt) {
+  1, 1, 2, '2026-05-10', '09:00:00', '2026-05-10 10:30:00', 'COMPLETED', 'PASS', 'Pressure gauge OK', '2026-05-01'
+  2, 2, 2, '2026-06-15', '14:00:00', null, 'SCHEDULED', null, 'Quarterly check', '2026-06-05'
+  3, 3, 2, '2026-04-01', null, '2026-04-01 11:00:00', 'COMPLETED', 'NEEDS_MAINTENANCE', 'Expired agent — refill required', '2026-03-20'
+}
+
+Records maintenances(id, extinguisherId, inspectorId, actionPerformed, maintenanceDate, issuesIdentified, correctiveMeasures, notes, createdAt) {
+  1, 3, 2, 'Agent refill and pressure test', '2026-04-05', 'Expired dry chemical', 'Recharged cylinder to spec', 'Pending re-inspection', '2026-04-05'
+}

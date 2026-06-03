@@ -19,7 +19,16 @@ const { verifyToken, authorise } = require('../middleware/auth');
  *     responses:
  *       200: { description: Inventory report data }
  */
-router.get('/inventory', verifyToken, controller.inventory);
+router.get('/inventory', verifyToken, authorise(['admin', 'inspector']), controller.inventory);
+
+/**
+ * @swagger
+ * /api/v1/reports/inventory/export:
+ *   get:
+ *     summary: Export inventory report as CSV or PDF
+ *     tags: [Reports]
+ */
+router.get('/inventory/export', verifyToken, authorise(['admin', 'inspector']), controller.exportInventory);
 
 /**
  * @swagger
@@ -30,7 +39,34 @@ router.get('/inventory', verifyToken, controller.inventory);
  *     responses:
  *       200: { description: Inspection report data }
  */
-router.get('/inspections', verifyToken, controller.inspections);
+router.get('/inspections', verifyToken, authorise(['admin', 'inspector']), controller.inspections);
+
+/**
+ * @swagger
+ * /api/v1/reports/inspections/export:
+ *   get:
+ *     summary: Export inspection status report as CSV or PDF
+ *     tags: [Reports]
+ */
+router.get('/inspections/export', verifyToken, authorise(['admin', 'inspector']), controller.exportInspections);
+
+/**
+ * @swagger
+ * /api/v1/reports/extinguishers:
+ *   get:
+ *     summary: Extinguisher report (by status, type, building, asset list)
+ *     tags: [Reports]
+ */
+router.get('/extinguishers', verifyToken, authorise(['admin', 'inspector']), controller.extinguishers);
+
+/**
+ * @swagger
+ * /api/v1/reports/extinguishers/export:
+ *   get:
+ *     summary: Export extinguisher asset register as CSV or PDF
+ *     tags: [Reports]
+ */
+router.get('/extinguishers/export', verifyToken, authorise(['admin', 'inspector']), controller.exportExtinguishersReport);
 
 /**
  * @swagger
@@ -41,7 +77,7 @@ router.get('/inspections', verifyToken, controller.inspections);
  *     responses:
  *       200: { description: Compliance report data }
  */
-router.get('/compliance', verifyToken, controller.compliance);
+router.get('/compliance', verifyToken, authorise(['admin', 'inspector']), controller.compliance);
 
 /**
  * @swagger
@@ -67,6 +103,15 @@ router.get('/compliance/export', verifyToken, authorise(['admin', 'inspector']),
  *     responses:
  *       200: { description: Maintenance report data }
  */
-router.get('/maintenance', verifyToken, controller.maintenance);
+router.get('/maintenance', verifyToken, authorise(['admin', 'inspector']), controller.maintenance);
+
+/**
+ * @swagger
+ * /api/v1/reports/maintenance/export:
+ *   get:
+ *     summary: Export maintenance history as CSV or PDF
+ *     tags: [Reports]
+ */
+router.get('/maintenance/export', verifyToken, authorise(['admin', 'inspector']), controller.exportMaintenance);
 
 module.exports = router;

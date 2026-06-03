@@ -1,8 +1,15 @@
 const express    = require('express');
 const router     = express.Router();
 const controller = require('../controllers/auth.controller');
-const { verifyToken } = require('../middleware/auth');
-const { registerRules, loginRules } = require('../validators/auth.validator');
+const { verifyToken, authorise } = require('../middleware/auth');
+const {
+  registerRules,
+  loginRules,
+  forgotPasswordRules,
+  resetPasswordRules,
+  profileUpdateRules,
+  changePasswordRules,
+} = require('../validators/auth.validator');
 const validate = require('../utils/validate');
 
 /**
@@ -37,7 +44,14 @@ const validate = require('../utils/validate');
  *       201: { description: User registered successfully }
  *       409: { description: Email already exists }
  */
-router.post('/register', registerRules, validate, controller.register);
+router.post(
+  '/register',
+  verifyToken,
+  authorise(['admin']),
+  registerRules,
+  validate,
+  controller.register,
+);
 
 /**
  * @swagger
@@ -61,6 +75,26 @@ router.post('/register', registerRules, validate, controller.register);
  *       401: { description: Invalid credentials }
  */
 router.post('/login', loginRules, validate, controller.login);
+
+/**
+ * @swagger
+ * /api/v1/auth/forgot-password:
+ *   post:
+ *     summary: Request a password reset email
+ *     tags: [Auth]
+ *     security: []
+ */
+router.post('/forgot-password', forgotPasswordRules, validate, controller.forgotPassword);
+
+/**
+ * @swagger
+ * /api/v1/auth/reset-password:
+ *   post:
+ *     summary: Reset password using token from email
+ *     tags: [Auth]
+ *     security: []
+ */
+router.post('/reset-password', resetPasswordRules, validate, controller.resetPassword);
 
 /**
  * @swagger
@@ -92,7 +126,7 @@ router.get('/me', verifyToken, controller.getMe);
  *     responses:
  *       200: { description: Profile updated }
  */
-router.put('/profile', verifyToken, controller.updateProfile);
+router.put('/profile', verifyToken, profileUpdateRules, validate, controller.updateProfile);
 
 /**
  * @swagger
@@ -114,6 +148,6 @@ router.put('/profile', verifyToken, controller.updateProfile);
  *       200: { description: Password changed }
  *       401: { description: Current password incorrect }
  */
-router.put('/change-password', verifyToken, controller.changePassword);
+router.put('/change-password', verifyToken, changePasswordRules, validate, controller.changePassword);
 
 module.exports = router;

@@ -1,9 +1,23 @@
 const express    = require('express');
 const router     = express.Router();
 const controller = require('../controllers/inspection.controller');
+const maintenanceController = require('../controllers/maintenance.controller');
 const { verifyToken, authorise } = require('../middleware/auth');
 const validate   = require('../utils/validate');
+const asyncHandler = require('../utils/asyncHandler');
+const { param } = require('express-validator');
+const { Inspection } = require('../models');
 const { createInspectionRules, completeInspectionRules } = require('../validators/inspection.validator');
+const { createMaintenanceRules } = require('../validators/maintenance.validator');
+
+const attachExtinguisherFromInspection = asyncHandler(async (req, res, next) => {
+  const inspection = await Inspection.findByPk(req.params.id);
+  if (!inspection) {
+    return res.status(404).json({ success: false, message: 'Inspection not found' });
+  }
+  req.body.extinguisherId = inspection.extinguisherId;
+  next();
+});
 
 /**
  * @swagger
@@ -35,7 +49,7 @@ const { createInspectionRules, completeInspectionRules } = require('../validator
  *       201: { description: Inspection scheduled }
  */
 router.post('/',
-  verifyToken, authorise(['admin','inspector']),
+  verifyToken, authorise(['admin', 'inspector', 'user']),
   createInspectionRules, validate,
   controller.schedule
 );
@@ -68,6 +82,22 @@ router.put('/:id/complete',
   verifyToken, authorise(['admin','inspector']),
   completeInspectionRules, validate,
   controller.complete
+);
+
+/**
+ * @swagger
+ * /api/v1/inspections/{id}/maintenance:
+ *   post:
+ *     summary: Log maintenance for the extinguisher linked to an inspection
+ *     tags: [Inspections]
+ */
+router.post('/:id/maintenance',
+  verifyToken, authorise(['admin', 'inspector']),
+  param('id').isInt({ min: 1 }).withMessage('Invalid inspection ID'),
+  attachExtinguisherFromInspection,
+  createMaintenanceRules,
+  validate,
+  maintenanceController.log,
 );
 
 /**

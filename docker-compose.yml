@@ -37,7 +37,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # One-shot: run migrations then seed (idempotent — seed failure ignored).
+  # One-shot: migrate → idempotent seed → ensure admin password (safe on restarts).
   migrate:
     build: .
     env_file: .env
@@ -47,7 +47,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: sh -c "npx sequelize-cli db:migrate && (npx sequelize-cli db:seed:all || true)"
+    command: >
+      sh -c "npx sequelize-cli db:migrate
+      && (npx sequelize-cli db:seed:all || true)
+      && node scripts/reset-admin-password.js"
     restart: "no"
 
   auth-service:
@@ -57,6 +60,7 @@ services:
       PORT: 5001
       DB_HOST: postgres
       GATEWAY_URL: http://localhost:8080
+      FRONTEND_URL: http://localhost:3000
 
   user-service:
     <<: *service-base
@@ -81,6 +85,7 @@ services:
       PORT: 5004
       DB_HOST: postgres
       GATEWAY_URL: http://localhost:8080
+      FRONTEND_URL: http://localhost:3000
 
   report-service:
     <<: *service-base
@@ -90,6 +95,15 @@ services:
       DB_HOST: postgres
       GATEWAY_URL: http://localhost:8080
 
+  notification-service:
+    <<: *service-base
+    environment:
+      SERVICE: notification
+      PORT: 5006
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+      FRONTEND_URL: http://localhost:3000
+
   gateway:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -98,11 +112,18 @@ services:
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - auth-service
-      - user-service
-      - extinguisher-service
-      - inspection-service
-      - report-service
+      auth-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      extinguisher-service:
+        condition: service_healthy
+      inspection-service:
+        condition: service_healthy
+      report-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
 
 volumes:
   pgdata:

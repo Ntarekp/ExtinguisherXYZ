@@ -19,4 +19,9 @@ const deactivateUser = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: 'User deactivated', data: user });
 });
 
-module.exports = { getAllUsers, updateRole, deactivateUser };
+const activateUser = asyncHandler(async (req, res) => {
+  const user = await userService.activateUser(req.params.id);
+  res.status(200).json({ success: true, message: 'User reactivated', data: user });
+});
+
+module.exports = { getAllUsers, updateRole, deactivateUser, activateUser };

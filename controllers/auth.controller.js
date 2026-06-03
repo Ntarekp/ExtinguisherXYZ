@@ -2,13 +2,34 @@ const authService  = require('../services/auth.service');
 const asyncHandler = require('../utils/asyncHandler');
 
 const register = asyncHandler(async (req, res) => {
-  const user = await authService.register(req.body);
-  res.status(201).json({ success: true, message: 'User registered successfully', data: user });
+  const result = await authService.register(req.body);
+  const message = result.emailSent
+    ? 'User registered successfully. Welcome email sent.'
+    : 'User registered. Welcome email was not sent — check SMTP configuration.';
+  res.status(201).json({
+    success: true,
+    message,
+    data: {
+      user: result.user,
+      emailSent: result.emailSent,
+      emailError: result.emailError || undefined,
+    },
+  });
 });
 
 const login = asyncHandler(async (req, res) => {
   const result = await authService.login(req.body);
   res.status(200).json({ success: true, message: 'Login successful', data: result });
+});
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await authService.forgotPassword(req.body.email);
+  res.status(200).json({ success: true, message: result.message });
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const result = await authService.resetPassword(req.body);
+  res.status(200).json({ success: true, message: result.message });
 });
 
 const getMe = asyncHandler(async (req, res) => {
@@ -26,4 +47,12 @@ const changePassword = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: result.message });
 });
 
-module.exports = { register, login, getMe, updateProfile, changePassword };
+module.exports = {
+  register,
+  login,
+  forgotPassword,
+  resetPassword,
+  getMe,
+  updateProfile,
+  changePassword,
+};

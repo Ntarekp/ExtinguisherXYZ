@@ -46,37 +46,53 @@ app.use(
   }),
 );
 app.get("/api-docs.json", (req, res) => res.json(swaggerSpec));
-// ── SERVICE 1: Authentication Service ─────────────────────────
-// Responsibility: user registration, login, JWT, session
-// Port in full deployment: 5001
-const authRoutes = require("./routes/auth.routes");
-app.use("/api/v1/auth", authRoutes);
 
-// ── SERVICE 2: User Management Service ────────────────────────
-// Responsibility: user profiles, role management, admin operations
-// Port in full deployment: 5002
-const userRoutes = require("./routes/user.routes");
-app.use("/api/v1/users", userRoutes);
+// ═══════════════════════════════════════════════════════════════
+// SERVICE SELECTION
+// Each microservice container runs this same image but sets SERVICE
+// to mount ONLY its own routes (auth | user | extinguisher |
+// inspection | report). SERVICE=all (default) runs every route in a
+// single process — used for local `npm start` and the monolith dev mode.
+// An nginx API gateway fans /api/v1/* out to the right container.
+// ═══════════════════════════════════════════════════════════════
+const SERVICE = (process.env.SERVICE || "all").toLowerCase();
+const enabled = (name) => SERVICE === "all" || SERVICE === name;
 
-// ── SERVICE 3: Fire Extinguisher Management Service ────────────
-// Responsibility: extinguisher registration, inventory, status
-// Port in full deployment: 5003
-const extinguisherRoutes = require("./routes/extinguisher.routes");
-app.use("/api/v1/extinguishers", extinguisherRoutes);
+// Health/identity endpoint — used by Docker healthchecks and the gateway.
+app.get("/health", (req, res) =>
+  res.json({ success: true, service: SERVICE, status: "UP", uptime: process.uptime() }),
+);
+app.get("/", (req, res) =>
+  res.json({ success: true, message: "TZW Fire Extinguisher API", service: SERVICE, docs: "/api-docs" }),
+);
 
-// ── SERVICE 4: Inspection & Maintenance Service ────────────────
-// Responsibility: inspection scheduling, maintenance logging
-// Port in full deployment: 5004
-const inspectionRoutes = require("./routes/inspection.routes");
-const maintenanceRoutes = require("./routes/maintenance.routes");
-app.use("/api/v1/inspections", inspectionRoutes);
-app.use("/api/v1/maintenance", maintenanceRoutes);
+// ── SERVICE 1: Authentication Service (port 5001) ─────────────
+if (enabled("auth")) {
+  app.use("/api/v1/auth", require("./routes/auth.routes"));
+}
 
-// ── SERVICE 5: Reporting Service ───────────────────────────────
-// Responsibility: real-time reports, compliance, exports
-// Port in full deployment: 5005
-const reportRoutes = require("./routes/report.routes");
-app.use("/api/v1/reports", reportRoutes);
+// ── SERVICE 2: User Management Service (port 5002) ────────────
+if (enabled("user")) {
+  app.use("/api/v1/users", require("./routes/user.routes"));
+}
+
+// ── SERVICE 3: Fire Extinguisher Management Service (port 5003)
+if (enabled("extinguisher")) {
+  app.use("/api/v1/extinguishers", require("./routes/extinguisher.routes"));
+}
+
+// ── SERVICE 4: Inspection & Maintenance Service (port 5004) ───
+if (enabled("inspection")) {
+  app.use("/api/v1/inspections", require("./routes/inspection.routes"));
+  app.use("/api/v1/maintenance", require("./routes/maintenance.routes"));
+}
+
+// ── SERVICE 5: Reporting Service (port 5005) ──────────────────
+if (enabled("report")) {
+  app.use("/api/v1/reports", require("./routes/report.routes"));
+}
+
+logger.info(`Service boundary active: SERVICE=${SERVICE}`);
 
 // 404
 app.use((req, res) => {

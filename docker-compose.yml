@@ -1,0 +1,108 @@
+# TZW Fire Extinguisher Management — microservices stack (Option B)
+# Same image, five service containers behind an nginx API gateway,
+# one shared PostgreSQL. Bring it all up with:  docker compose up --build
+#
+# Entry points:
+#   Gateway  -> http://localhost:8080        (all /api/v1/* + /api-docs)
+#   Postgres -> localhost:5432
+
+x-service-base: &service-base
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD-SHELL", "node -e \"fetch('http://localhost:'+process.env.PORT+'/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))\""]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:-kaitare}
+      POSTGRES_DB:       ${DB_NAME:-twz_extinguisher_db}
+    ports:
+      - "5433:5432"   # host 5433 -> avoids clashing with a local Postgres on 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-twz_extinguisher_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: run migrations then seed (idempotent — seed failure ignored).
+  migrate:
+    build: .
+    env_file: .env
+    environment:
+      DB_HOST: postgres
+      NODE_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npx sequelize-cli db:migrate && (npx sequelize-cli db:seed:all || true)"
+    restart: "no"
+
+  auth-service:
+    <<: *service-base
+    environment:
+      SERVICE: auth
+      PORT: 5001
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+
+  user-service:
+    <<: *service-base
+    environment:
+      SERVICE: user
+      PORT: 5002
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+
+  extinguisher-service:
+    <<: *service-base
+    environment:
+      SERVICE: extinguisher
+      PORT: 5003
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+
+  inspection-service:
+    <<: *service-base
+    environment:
+      SERVICE: inspection
+      PORT: 5004
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+
+  report-service:
+    <<: *service-base
+    environment:
+      SERVICE: report
+      PORT: 5005
+      DB_HOST: postgres
+      GATEWAY_URL: http://localhost:8080
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - auth-service
+      - user-service
+      - extinguisher-service
+      - inspection-service
+      - report-service
+
+volumes:
+  pgdata:

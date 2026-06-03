@@ -10,7 +10,8 @@ const options = {
       contact:     { name: 'RCA_USER_32' },
     },
     servers: [
-      { url: 'http://localhost:5000', description: 'Development server' }
+      { url: process.env.GATEWAY_URL || 'http://localhost:8080', description: 'API Gateway (Docker)' },
+      { url: 'http://localhost:5000', description: 'Monolith (npm start, SERVICE=all)' },
     ],
     components: {
       securitySchemes: {
